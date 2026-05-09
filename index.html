@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HighSchool Playlist - 오늘의 추천</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;800&display=swap');
+        
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background: linear-gradient(135deg, #1a1c2c 0%, #4a1942 100%);
+            min-height: 100vh;
+            padding-bottom: 100px;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 24px;
+        }
+
+        .music-card:hover {
+            transform: scale(1.02);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .tag-active {
+            background-color: #ff2d55 !important;
+            color: white !important;
+            border-color: #ff2d55 !important;
+        }
+
+        .heart-active {
+            color: #ff2d55 !important;
+            filter: drop-shadow(0 0 5px rgba(255, 45, 85, 0.5));
+        }
+
+        .tab-bar {
+            background: rgba(15, 15, 25, 0.8);
+            backdrop-filter: blur(20px);
+        }
+
+        .btn-play-all {
+            background: linear-gradient(90deg, #ff2d55, #ff6b6b);
+            box-shadow: 0 8px 20px rgba(255, 45, 85, 0.3);
+        }
+
+        /* Loading Animation */
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="text-white p-4 md:p-8">
+    <div class="max-w-md mx-auto">
+        <!-- Header -->
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-extrabold mb-2 tracking-tight" id="main-title">🎵 오늘의 선곡</h1>
+            <p class="text-white/60 text-sm" id="sub-title">자동 재생목록으로 끊김 없이 즐겨봐!</p>
+        </header>
+
+        <!-- Discovery Section -->
+        <div id="discovery-section" class="mb-8 hidden">
+            <div class="glass p-8 text-center border-dashed border-2 border-white/20">
+                <div class="text-4xl mb-4">✨</div>
+                <p class="text-sm text-white/80 mb-5">네가 좋아할 만한 새로운 곡을 찾아냈어</p>
+                <button onclick="discoverNewMusic()" class="bg-white text-black px-8 py-3 rounded-full font-bold hover:bg-pink-100 transition-colors shadow-lg">
+                    신곡 발굴하기
+                </button>
+                <div id="discovered-result" class="mt-4"></div>
+            </div>
+        </div>
+
+        <!-- Category Tags -->
+        <div id="category-container" class="flex flex-wrap gap-2 mb-6 justify-center">
+            <button onclick="handleFilter('all')" class="category-tag glass px-4 py-2 rounded-full text-xs font-bold border border-white/10 tag-active">전체</button>
+            <button onclick="handleFilter('study')" class="category-tag glass px-4 py-2 rounded-full text-xs font-bold border border-white/10">📚 열공</button>
+            <button onclick="handleFilter('way')" class="category-tag glass px-4 py-2 rounded-full text-xs font-bold border border-white/10">🚌 등하교</button>
+            <button onclick="handleFilter('rest')" class="category-tag glass px-4 py-2 rounded-full text-xs font-bold border border-white/10">☁️ 휴식</button>
+            <button onclick="handleFilter('energy')" class="category-tag glass px-4 py-2 rounded-full text-xs font-bold border border-white/10">🔥 텐션업</button>
+        </div>
+
+        <!-- Play All Button -->
+        <div id="play-all-container" class="mb-8">
+            <button onclick="playAllCurrent()" class="btn-play-all w-full py-4 rounded-2xl font-black flex items-center justify-center gap-3 hover:scale-[1.02] active:scale-[0.98] transition-all">
+                <i class="fas fa-layer-group"></i> <span id="play-all-text">유튜브 재생목록으로 듣기</span>
+            </button>
+            <p class="text-[10px] text-center mt-2 text-white/40">* 유튜브에서 임시 재생목록이 자동으로 생성됩니다.</p>
+        </div>
+
+        <!-- Music List -->
+        <div id="music-list" class="space-y-4">
+            <!-- Cards rendered by JS -->
+        </div>
+
+        <!-- Message Box -->
+        <div id="message-box" class="fixed bottom-28 left-1/2 -translate-x-1/2 glass px-6 py-3 hidden z-50 shadow-2xl border-pink-500/30">
+            <p id="message-text" class="text-sm font-bold text-pink-400"></p>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="fixed bottom-6 left-4 right-4 h-20 tab-bar flex items-center justify-around px-6 rounded-3xl border border-white/10 shadow-2xl">
+            <button onclick="switchTab('home')" class="flex flex-col items-center gap-1 transition-all" id="tab-home">
+                <i class="fas fa-th-large text-xl"></i>
+                <span class="text-[10px] font-bold">홈</span>
+            </button>
+            <button onclick="switchTab('discover')" class="flex flex-col items-center gap-1 transition-all opacity-40" id="tab-discover">
+                <i class="fas fa-wand-magic-sparkles text-xl"></i>
+                <span class="text-[10px] font-bold">발견</span>
+            </button>
+            <button onclick="switchTab('likes')" class="flex flex-col items-center gap-1 transition-all opacity-40" id="tab-likes">
+                <i class="fas fa-heart text-xl"></i>
+                <span class="text-[10px] font-bold">좋아요</span>
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        // 노래 데이터에 실제 유튜브 영상 ID 추가 (예시 ID들입니다)
+        const initialPlaylist = [
+            { id: 1, title: "Ditto", artist: "NewJeans", category: "rest", desc: "나른한 쉬는 시간에 딱이야", icon: "💿", ytid: "pSUydWEqKwE" },
+            { id: 2, title: "Hype Boy", artist: "NewJeans", category: "energy", desc: "등굣길 텐션 올리기 최강", icon: "⚡", ytid: "11cta61wi0g" },
+            { id: 3, title: "Lo-fi Study Beats", artist: "Lofi Girl", category: "study", desc: "집중력 만렙 찍고 싶을 때", icon: "📖", ytid: "jfKfPfyJRdk" },
+            { id: 4, title: "Merry-Go-Round", artist: "Sokodomo", category: "way", desc: "학원 가는 길, 감성 한 스푼", icon: "🎡", ytid: "v_7X6Lpvt9Q" },
+            { id: 5, title: "Love Lee", artist: "AKMU", category: "rest", desc: "점심시간, 기분 좋아지는 멜로디", icon: "💖", ytid: "EIz09kLzN9k" },
+            { id: 6, title: "SNEAKERS", artist: "ITZY", category: "energy", desc: "체육시간 전, 에너지가 필요해", icon: "👟", ytid: "Hbb5GPxXF1w" },
+            { id: 7, title: "비오는 날 피아노", artist: "Piano Relax", category: "study", desc: "자습시간 침묵을 채워줄 곡", icon: "🎹", ytid: "5_68H6VunZg" },
+            { id: 8, title: "Welcome to the Show", artist: "DAY6", category: "energy", desc: "시험 끝난 날, 다 같이 소리 질러!", icon: "🎤", ytid: "7p_3vT_THeY" },
+            { id: 9, title: "Attention", artist: "NewJeans", category: "way", desc: "청량함이 필요할 때", icon: "🌿", ytid: "js1CtxSY38I" },
+            { id: 10, title: "숲", artist: "최유리", category: "study", desc: "조용히 생각하며 듣기 좋아", icon: "🌳", ytid: "K54f_DksTsc" }
+        ];
+
+        const discoveryPool = [
+            { id: 101, title: "Supernova", artist: "aespa", category: "energy", desc: "우주급 에너지가 필요할 때", icon: "🌌", ytid: "nFYwcjvUNuU" },
+            { id: 102, title: "밤양갱", artist: "비비", category: "rest", desc: "달콤하고 쌉쌀한 휴식", icon: "🌰", ytid: "smdmEhkIRMc" },
+            { id: 103, title: "한 페이지가 될 수 있게", artist: "DAY6", category: "energy", desc: "청춘의 한 페이지를 기록하며", icon: "📖", ytid: "vnS_7LQRgcA" },
+            { id: 104, title: "To. X", artist: "태연", category: "way", desc: "창밖을 보며 감성에 젖고 싶을 때", icon: "✉️", ytid: "hI9X6Y_p3-8" },
+            { id: 105, title: "Small girl", artist: "이영지", category: "rest", desc: "귀여운 가사와 멜로디", icon: "👧", ytid: "p9_Gcl0Yvj0" }
+        ];
+
+        let playlist = [...initialPlaylist];
+        let likedIds = JSON.parse(localStorage.getItem('likedMusicIds')) || [];
+        let currentTab = 'home';
+        let currentCategory = 'all';
+
+        function saveLikes() {
+            localStorage.setItem('likedMusicIds', JSON.stringify(likedIds));
+        }
+
+        function showMessage(text) {
+            const box = document.getElementById('message-box');
+            const msg = document.getElementById('message-text');
+            msg.innerText = text;
+            box.classList.remove('hidden');
+            setTimeout(() => box.classList.add('hidden'), 2500);
+        }
+
+        function playMusic(ytid) {
+            window.open(`https://www.youtube.com/watch?v=${ytid}`, '_blank');
+        }
+
+        // 🔥 핵심 기능: 유튜브 임시 재생목록 생성
+        function playAllCurrent() {
+            let listToPlay = [];
+            
+            if (currentTab === 'home') {
+                listToPlay = currentCategory === 'all' ? playlist : playlist.filter(m => m.category === currentCategory);
+                // 좋아요 우선 정렬
+                listToPlay = [...listToPlay].sort((a, b) => (likedIds.includes(b.id) ? 1 : 0) - (likedIds.includes(a.id) ? 1 : 0));
+            } else if (currentTab === 'likes') {
+                listToPlay = playlist.filter(m => likedIds.includes(m.id));
+            } else if (currentTab === 'discover') {
+                listToPlay = playlist.filter(m => m.id > 100);
+            }
+
+            if (listToPlay.length === 0) {
+                showMessage("재생목록에 담을 곡이 없어요!");
+                return;
+            }
+
+            // 유튜브 watch_videos 인터페이스 사용: 여러 영상을 하나의 재생목록으로 묶어줌
+            const videoIds = listToPlay.map(m => m.ytid).join(',');
+            const url = `https://www.youtube.com/watch_videos?video_ids=${videoIds}`;
+            
+            showMessage("✨ 유튜브 재생목록을 생성했습니다!");
+            window.open(url, '_blank');
+        }
+
+        function toggleLike(e, id) {
+            e.stopPropagation();
+            const index = likedIds.indexOf(id);
+            if (index > -1) {
+                likedIds.splice(index, 1);
+                showMessage("좋아요를 취소했어요.");
+            } else {
+                likedIds.push(id);
+                showMessage("내 취향함에 쏙! 추천 빈도가 올라갑니다.");
+            }
+            saveLikes();
+            renderList();
+        }
+
+        function handleFilter(category) {
+            currentCategory = category;
+            const categoryNames = { 'all': '전체', 'study': '열공', 'way': '등하교', 'rest': '휴식', 'energy': '텐션업' };
+            document.getElementById('play-all-text').innerText = `${categoryNames[category]} 곡 재생목록 듣기`;
+            renderList();
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            const navItems = ['home', 'discover', 'likes'];
+            navItems.forEach(t => {
+                const el = document.getElementById(`tab-${t}`);
+                el.classList.toggle('opacity-40', t !== tab);
+                el.classList.toggle('text-pink-500', t === tab);
+            });
+
+            const title = document.getElementById('main-title');
+            const subTitle = document.getElementById('sub-title');
+            const categoryBar = document.getElementById('category-container');
+            const discoverySection = document.getElementById('discovery-section');
+            const playAllText = document.getElementById('play-all-text');
+
+            if (tab === 'home') {
+                title.innerText = "🎵 오늘의 선곡";
+                subTitle.innerText = "자동 재생목록으로 끊김 없이 즐겨봐!";
+                categoryBar.classList.remove('hidden');
+                discoverySection.classList.add('hidden');
+                playAllText.innerText = "유튜브 재생목록으로 듣기";
+            } else if (tab === 'discover') {
+                title.innerText = "✨ 새로운 발견";
+                subTitle.innerText = "너만 몰랐던 띵곡들을 찾아봐";
+                categoryBar.classList.add('hidden');
+                discoverySection.classList.remove('hidden');
+                playAllText.innerText = "발견한 곡 모두 듣기";
+            } else {
+                title.innerText = "❤️ 내 취향함";
+                subTitle.innerText = "좋아요 누른 곡들로 나만의 리스트";
+                categoryBar.classList.add('hidden');
+                discoverySection.classList.add('hidden');
+                playAllText.innerText = "내 취향곡 연속 듣기";
+            }
+            renderList();
+        }
+
+        function discoverNewMusic() {
+            const unadded = discoveryPool.filter(d => !playlist.find(p => p.id === d.id));
+            if (unadded.length === 0) {
+                document.getElementById('discovered-result').innerHTML = "<p class='text-xs mt-4 text-white/40 font-bold'>이미 모든 보물을 찾았습니다! 💎</p>";
+                return;
+            }
+            const randomSong = unadded[Math.floor(Math.random() * unadded.length)];
+            playlist.unshift(randomSong);
+            showMessage(`띵곡 발굴! '${randomSong.title}' 추가됨`);
+            renderList();
+            
+            document.getElementById('discovered-result').innerHTML = `
+                <div class="mt-4 p-4 glass pulse border-pink-500/50">
+                    <p class="text-[10px] text-pink-400 mb-1 font-black">NEW DISCOVERY</p>
+                    <p class="font-bold text-sm">${randomSong.artist} - ${randomSong.title}</p>
+                </div>
+            `;
+        }
+
+        function renderList() {
+            const container = document.getElementById('music-list');
+            container.innerHTML = '';
+            let listToRender = [];
+
+            if (currentTab === 'home') {
+                let filtered = currentCategory === 'all' ? playlist : playlist.filter(m => m.category === currentCategory);
+                listToRender = [...filtered].sort((a, b) => (likedIds.includes(b.id) ? 1 : 0) - (likedIds.includes(a.id) ? 1 : 0));
+            } else if (currentTab === 'discover') {
+                listToRender = playlist.filter(m => m.id > 100);
+            } else if (currentTab === 'likes') {
+                listToRender = playlist.filter(m => likedIds.includes(m.id));
+            }
+
+            const tags = document.querySelectorAll('.category-tag');
+            tags.forEach(tag => {
+                tag.classList.toggle('tag-active', tag.innerText.toLowerCase().includes(currentCategory) || (currentCategory === 'all' && tag.innerText === '전체'));
+            });
+
+            if (listToRender.length === 0) {
+                container.innerHTML = `<div class="text-center py-20 opacity-30 text-sm">곡이 비어있어요. 텅~</div>`;
+                return;
+            }
+
+            listToRender.forEach(music => {
+                const isLiked = likedIds.includes(music.id);
+                const card = document.createElement('div');
+                card.className = 'music-card glass p-5 flex items-center justify-between cursor-pointer border border-white/5';
+                card.onclick = () => playMusic(music.ytid);
+                
+                card.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 glass rounded-xl flex items-center justify-center text-2xl">${music.icon}</div>
+                        <div>
+                            <h3 class="font-bold text-sm">${music.title}</h3>
+                            <p class="text-[11px] opacity-60">${music.artist}</p>
+                            <span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-white/10 text-[9px] text-white/50">${music.desc}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <button onclick="toggleLike(event, ${music.id})" class="text-xl transition-all hover:scale-125 ${isLiked ? 'heart-active' : 'opacity-20 hover:opacity-100'}">
+                            <i class="fas fa-heart"></i>
+                        </button>
+                        <i class="fas fa-play-circle text-xl opacity-30"></i>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        window.onload = renderList;
+    </script>
+</body>
+</html>
